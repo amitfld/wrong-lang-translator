@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Keyboard Language Switcher</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 16px rgba(0,0,0,.08);
+      padding: 2rem 2.5rem;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #111;
+      margin-bottom: .35rem;
+    }
+
+    p.sub {
+      font-size: .85rem;
+      color: #888;
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      font-size: .75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #aaa;
+      margin-bottom: .4rem;
+    }
+
+    textarea {
+      width: 100%;
+      border: 1.5px solid #e5e5e5;
+      border-radius: 8px;
+      padding: .75rem 1rem;
+      font-size: 1.1rem;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+      transition: border-color .15s;
+      background: #fafafa;
+      color: #111;
+      min-height: 80px;
+    }
+
+    textarea:focus {
+      border-color: #666;
+      background: #fff;
+    }
+
+    textarea[readonly] {
+      background: #f7f7f7;
+      cursor: default;
+    }
+
+    .direction-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .6rem;
+      margin: 1rem 0;
+    }
+
+    .dir-label {
+      font-size: .8rem;
+      font-weight: 600;
+      color: #aaa;
+      letter-spacing: .05em;
+    }
+
+    .swap-btn {
+      padding: .3rem .75rem;
+      border: 1.5px solid #e5e5e5;
+      border-radius: 20px;
+      background: #fff;
+      font-size: .85rem;
+      font-weight: 700;
+      color: #555;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+      line-height: 1.4;
+    }
+
+    .swap-btn:hover { background: #f0f0f0; border-color: #ccc; }
+
+    .output-row {
+      display: flex;
+      align-items: flex-start;
+      gap: .5rem;
+    }
+
+    .output-row textarea {
+      flex: 1;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      margin-top: 2px;
+      padding: .55rem .9rem;
+      border: 1.5px solid #e5e5e5;
+      border-radius: 8px;
+      background: #fff;
+      font-size: .8rem;
+      font-weight: 600;
+      color: #555;
+      cursor: pointer;
+      transition: background .15s, color .15s, border-color .15s;
+      white-space: nowrap;
+    }
+
+    .copy-btn:hover { background: #f0f0f0; border-color: #ccc; }
+    .copy-btn.copied { background: #111; color: #fff; border-color: #111; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>Keyboard Language Switcher</h1>
+  <p class="sub">Typed in the wrong language? Paste your text below.</p>
+
+  <label for="input">Input</label>
+  <textarea id="input" rows="3" placeholder="Type or paste here…" spellcheck="false" autofocus></textarea>
+
+  <div class="direction-row">
+    <span class="dir-label" id="dirLabel">EN → HE</span>
+    <button class="swap-btn" id="swapBtn" title="Switch direction">⇄</button>
+  </div>
+
+  <label>Output</label>
+  <div class="output-row">
+    <textarea id="output" rows="3" readonly spellcheck="false" placeholder="Converted text appears here…"></textarea>
+    <button class="copy-btn" id="copyBtn" title="Copy to clipboard">Copy</button>
+  </div>
+</div>
+
+<script>
+  let mode = 'en-to-heb'; // 'en-to-heb' | 'heb-to-en'
+
+  const dirLabel = document.getElementById('dirLabel');
+  const swapBtn  = document.getElementById('swapBtn');
+
+  swapBtn.addEventListener('click', () => {
+    mode = mode === 'en-to-heb' ? 'heb-to-en' : 'en-to-heb';
+    dirLabel.textContent = mode === 'en-to-heb' ? 'EN → HE' : 'HE → EN';
+    update();
+  });
+
+  // Standard Israeli keyboard layout: English key → Hebrew character
+  const ENG_TO_HEB = {
+    q: '/',   w: "׳",  e: 'ק',  r: 'ר',  t: 'א',
+    y: 'ט',   u: 'ו',  i: 'ן',  o: 'ם',  p: 'פ',
+    a: 'ש',   s: 'ד',  d: 'ג',  f: 'כ',  g: 'ע',
+    h: 'י',   j: 'ח',  k: 'ל',  l: 'ך',
+    z: 'ז',   x: 'ס',  c: 'ב',  v: 'ה',  b: 'נ',
+    n: 'מ',   m: 'צ',
+    ';': 'ף', ',': 'ת', '.': 'ץ', '/': '.',
+  };
+
+  // Build reverse map: Hebrew character → English key
+  const HEB_TO_ENG = {};
+  for (const [eng, heb] of Object.entries(ENG_TO_HEB)) {
+    if (heb && !HEB_TO_ENG[heb]) HEB_TO_ENG[heb] = eng;
+  }
+
+  function convert(text) {
+    if (!text) return '';
+
+    if (mode === 'heb-to-en') {
+      // Hebrew → English
+      return text.split('').map(ch => HEB_TO_ENG[ch] ?? ch).join('');
+    } else {
+      // English → Hebrew
+      return text.split('').map(ch => {
+        const lower = ch.toLowerCase();
+        return Object.prototype.hasOwnProperty.call(ENG_TO_HEB, lower)
+          ? ENG_TO_HEB[lower]
+          : ch;
+      }).join('');
+    }
+  }
+
+  const inputEl  = document.getElementById('input');
+  const outputEl = document.getElementById('output');
+  const copyBtn  = document.getElementById('copyBtn');
+
+  function update() {
+    const converted = convert(inputEl.value);
+    outputEl.value = converted;
+
+    // Set text direction so Hebrew renders correctly
+    inputEl.setAttribute('dir',  mode === 'heb-to-en' ? 'rtl' : 'ltr');
+    outputEl.setAttribute('dir', mode === 'heb-to-en' ? 'ltr' : 'rtl');
+  }
+
+  inputEl.addEventListener('input', update);
+
+  copyBtn.addEventListener('click', () => {
+    if (!outputEl.value) return;
+    navigator.clipboard.writeText(outputEl.value).then(() => {
+      copyBtn.textContent = 'Copied!';
+      copyBtn.classList.add('copied');
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy';
+        copyBtn.classList.remove('copied');
+      }, 2000);
+    }).catch(() => {
+      // Fallback for environments without clipboard API
+      outputEl.select();
+      document.execCommand('copy');
+    });
+  });
+</script>
+</body>
+</html>
